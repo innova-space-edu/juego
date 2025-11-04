@@ -1,0 +1,2234 @@
+<!doctype html>
+<html lang="es">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Future Life Simulator</title>
+  <!-- Scripts externos originales (comentados porque no existen en local)
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  -->
+  <style>
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      height: 100%;
+      overflow: hidden;
+    }
+    
+    html {
+      height: 100%;
+    }
+    
+    .game-container {
+      display: flex;
+      height: 100vh; /* antes 100%, así aseguramos alto completo en cualquier entorno */
+      color: #ffffff;
+    }
+    
+    .sidebar {
+      width: 300px;
+      background: rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(15px);
+      padding: 25px;
+      overflow-y: auto;
+      border-right: 2px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 2px 0 20px rgba(0, 0, 0, 0.3);
+    }
+    
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    
+    .header {
+      background: rgba(0, 0, 0, 0.4);
+      padding: 25px 35px;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px);
+    }
+    
+    .game-title {
+      font-size: 32px;
+      font-weight: bold;
+      margin: 0 0 8px 0;
+      text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.7);
+      background: linear-gradient(45deg, #ffffff, #e0e7ff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .welcome-text {
+      font-size: 16px;
+      opacity: 0.9;
+      margin: 0;
+      text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
+    }
+    
+    .world-view {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .world-selection {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      padding: 40px;
+      background: radial-gradient(circle at center, rgba(102, 126, 234, 0.1) 0%, transparent 70%);
+    }
+    
+    .world-entry-card {
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 25px;
+      padding: 45px;
+      text-align: center;
+      color: #333;
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
+      max-width: 550px;
+      width: 100%;
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    
+    .world-icon {
+      font-size: 90px;
+      margin-bottom: 25px;
+      animation: worldPulse 3s ease-in-out infinite;
+    }
+    
+    @keyframes worldPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    
+    .world-entry-card h2 {
+      margin: 0 0 20px 0;
+      color: #667eea;
+      font-size: 32px;
+      font-weight: bold;
+    }
+    
+    .world-entry-card p {
+      margin: 0 0 35px 0;
+      color: #666;
+      font-size: 18px;
+      line-height: 1.5;
+    }
+    
+    .character-selector {
+      margin-bottom: 35px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    
+    .character-option {
+      background: #f8f9fa;
+      border: 3px solid #e9ecef;
+      border-radius: 15px;
+      padding: 18px;
+      margin: 10px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+    
+    .character-option:hover {
+      border-color: #667eea;
+      background: #f0f4ff;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 25px rgba(102, 126, 234, 0.2);
+    }
+    
+    .character-option.selected {
+      border-color: #4ade80;
+      background: #f0fdf4;
+      box-shadow: 0 8px 25px rgba(74, 222, 128, 0.3);
+    }
+    
+    .character-option-avatar {
+      font-size: 36px;
+      width: 60px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 50%;
+      color: white;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+    }
+    
+    .character-option-info {
+      flex: 1;
+      text-align: left;
+    }
+    
+    .character-option-name {
+      font-weight: bold;
+      font-size: 18px;
+      margin-bottom: 8px;
+      color: #333;
+    }
+    
+    .character-option-stats {
+      font-size: 14px;
+      color: #666;
+      display: flex;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+    
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    
+    /* Mundo Virtual 3D Mejorado */
+    .virtual-city {
+      width: 100%;
+      height: 100%;
+      min-height: 400px; /* extra por si el 100% falla en algún contenedor */
+      position: relative;
+      background: linear-gradient(180deg, #87CEEB 0%, #4682B4 30%, #2F4F4F 70%, #1a1a1a 100%);
+      overflow: hidden;
+      perspective: 1200px;
+    }
+    
+    .city-atmosphere {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: radial-gradient(circle at 30% 20%, rgba(255, 255, 0, 0.1) 0%, transparent 50%),
+                  radial-gradient(circle at 70% 80%, rgba(0, 255, 255, 0.05) 0%, transparent 50%);
+      pointer-events: none;
+    }
+    
+    .city-ground {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 70%;
+      background: linear-gradient(180deg, #696969 0%, #2F2F2F 50%, #1a1a1a 100%);
+      transform: rotateX(65deg) translateZ(-250px);
+      transform-origin: bottom;
+      box-shadow: 0 0 100px rgba(0, 255, 255, 0.2);
+    }
+    
+    .city-grid {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 100%;
+      background-image: 
+        linear-gradient(90deg, rgba(0,255,255,0.4) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(0,255,255,0.4) 1px, transparent 1px);
+      background-size: 60px 60px;
+      animation: gridMove 25s linear infinite;
+    }
+    
+    @keyframes gridMove {
+      0% { transform: translate(0, 0); }
+      100% { transform: translate(60px, 60px); }
+    }
+    
+    .buildings-layer {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 85%;
+      pointer-events: none;
+      z-index: 1;
+    }
+    
+    .building {
+      position: absolute;
+      background: linear-gradient(180deg, #4A90E2 0%, #2C5282 100%);
+      border: 2px solid #00FFFF;
+      box-shadow: 
+        0 0 30px rgba(0, 255, 255, 0.6),
+        inset 0 0 30px rgba(255, 255, 255, 0.1);
+      animation: buildingGlow 4s ease-in-out infinite alternate;
+      border-radius: 2px 2px 0 0;
+    }
+    
+    @keyframes buildingGlow {
+      0% { 
+        box-shadow: 0 0 20px rgba(0, 255, 255, 0.4), inset 0 0 20px rgba(255, 255, 255, 0.1);
+        transform: translateY(0);
+      }
+      100% { 
+        box-shadow: 0 0 50px rgba(0, 255, 255, 0.9), inset 0 0 40px rgba(255, 255, 255, 0.2);
+        transform: translateY(-2px);
+      }
+    }
+    
+    .building::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-image: 
+        linear-gradient(90deg, rgba(255,255,255,0.15) 1px, transparent 1px),
+        linear-gradient(0deg, rgba(255,255,255,0.15) 1px, transparent 1px);
+      background-size: 25px 20px;
+    }
+    
+    .building::after {
+      content: '';
+      position: absolute;
+      top: 10%;
+      left: 20%;
+      right: 20%;
+      height: 4px;
+      background: linear-gradient(90deg, #ff0080, #00ffff, #ff0080);
+      animation: neonStrip 2s ease-in-out infinite alternate;
+      border-radius: 2px;
+    }
+    
+    @keyframes neonStrip {
+      0% { opacity: 0.5; }
+      100% { opacity: 1; }
+    }
+    
+    .building.tower {
+      background: linear-gradient(180deg, #FF6B6B 0%, #C92A2A 100%);
+      border-color: #FF0080;
+    }
+    
+    .building.corporate {
+      background: linear-gradient(180deg, #51CF66 0%, #2B8A3E 100%);
+      border-color: #00FF00;
+    }
+    
+    .building.residential {
+      background: linear-gradient(180deg, #FFD93D 0%, #FF8C00 100%);
+      border-color: #FFFF00;
+    }
+    
+    .characters-layer {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 100%;
+      z-index: 10;
+    }
+    
+    .character-3d {
+      position: absolute;
+      width: 50px;
+      height: 75px;
+      cursor: pointer;
+      transition: all 0.4s ease;
+      z-index: 20;
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3));
+    }
+    
+    .character-3d:hover {
+      transform: scale(1.15);
+      z-index: 30;
+      filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.4));
+    }
+    
+    .character-3d.selected {
+      transform: scale(1.25);
+      filter: drop-shadow(0 0 20px #00FFFF) drop-shadow(0 8px 16px rgba(0, 0, 0, 0.4));
+      z-index: 40;
+    }
+    
+    .character-body {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+    }
+    
+    .character-head {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #FFE4B5;
+      border: 2px solid #DEB887;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      z-index: 5;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+    
+    .character-torso {
+      position: absolute;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 28px;
+      height: 24px;
+      background: linear-gradient(180deg, #4A90E2 0%, #2C5282 100%);
+      border-radius: 6px;
+      border: 2px solid #00FFFF;
+      box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+    }
+    
+    .character-arm {
+      position: absolute;
+      width: 10px;
+      height: 22px;
+      background: #FFE4B5;
+      border: 2px solid #DEB887;
+      border-radius: 5px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+    
+    .character-arm.left {
+      top: 24px;
+      left: 4px;
+      transform-origin: top;
+      animation: armSwing 2.5s ease-in-out infinite;
+    }
+    
+    .character-arm.right {
+      top: 24px;
+      right: 4px;
+      transform-origin: top;
+      animation: armSwing 2.5s ease-in-out infinite reverse;
+    }
+    
+    @keyframes armSwing {
+      0%, 100% { transform: rotate(-12deg); }
+      50% { transform: rotate(12deg); }
+    }
+    
+    .character-leg {
+      position: absolute;
+      width: 10px;
+      height: 26px;
+      background: #4A90E2;
+      border: 2px solid #2C5282;
+      border-radius: 5px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+    
+    .character-leg.left {
+      bottom: 0;
+      left: 10px;
+      transform-origin: top;
+      animation: legWalk 2s ease-in-out infinite;
+    }
+    
+    .character-leg.right {
+      bottom: 0;
+      right: 10px;
+      transform-origin: top;
+      animation: legWalk 2s ease-in-out infinite reverse;
+    }
+    
+    @keyframes legWalk {
+      0%, 100% { transform: rotate(-8deg); }
+      50% { transform: rotate(8deg); }
+    }
+    
+    .character-shadow {
+      position: absolute;
+      bottom: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 40px;
+      height: 12px;
+      background: rgba(0, 0, 0, 0.4);
+      border-radius: 50%;
+      filter: blur(3px);
+    }
+    
+    .character-name-tag {
+      position: absolute;
+      top: -30px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.9);
+      color: white;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: bold;
+      white-space: nowrap;
+      border: 1px solid #00FFFF;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+    
+    .character-stats-popup {
+      position: absolute;
+      top: -100px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.95);
+      color: white;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 11px;
+      border: 2px solid #00FFFF;
+      display: none;
+      z-index: 50;
+      min-width: 140px;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(10px);
+    }
+    
+    .character-3d:hover .character-stats-popup {
+      display: block;
+      animation: popupFade 0.3s ease-in-out;
+    }
+    
+    @keyframes popupFade {
+      0% { opacity: 0; transform: translateX(-50%) translateY(10px); }
+      100% { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+    
+    .movement-controls {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      gap: 12px;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.8);
+      padding: 15px 20px;
+      border-radius: 15px;
+      backdrop-filter: blur(15px);
+      border: 2px solid rgba(0, 255, 255, 0.3);
+    }
+    
+    .movement-controls.active {
+      display: flex;
+      animation: controlsSlideUp 0.4s ease-out;
+    }
+    
+    @keyframes controlsSlideUp {
+      0% { transform: translateX(-50%) translateY(20px); opacity: 0; }
+      100% { transform: translateX(-50%) translateY(0); opacity: 1; }
+    }
+    
+    .move-btn {
+      background: rgba(0, 0, 0, 0.9);
+      color: white;
+      border: 2px solid #00FFFF;
+      padding: 12px 18px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: bold;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(10px);
+    }
+    
+    .move-btn:hover {
+      background: rgba(0, 255, 255, 0.2);
+      box-shadow: 0 0 20px rgba(0, 255, 255, 0.6);
+      transform: translateY(-2px);
+    }
+    
+    .move-btn:active {
+      transform: translateY(0) scale(0.95);
+    }
+    
+    .floating-particles {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 5;
+    }
+    
+    .particle {
+      position: absolute;
+      width: 3px;
+      height: 3px;
+      background: #00FFFF;
+      border-radius: 50%;
+      animation: float 12s linear infinite;
+      box-shadow: 0 0 6px #00FFFF;
+    }
+    
+    @keyframes float {
+      0% {
+        transform: translateY(100vh) translateX(0) rotate(0deg);
+        opacity: 0;
+      }
+      10% {
+        opacity: 1;
+      }
+      90% {
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(-20px) translateX(150px) rotate(360deg);
+        opacity: 0;
+      }
+    }
+    
+    /* Animaciones de personajes mejoradas */
+    @keyframes characterJump {
+      0% { transform: translateY(0) scale(1); }
+      30% { transform: translateY(-40px) scale(1.1); }
+      60% { transform: translateY(-20px) scale(1.05); }
+      100% { transform: translateY(0) scale(1); }
+    }
+    
+    @keyframes characterDance {
+      0%, 100% { transform: rotate(0deg) scale(1); }
+      25% { transform: rotate(-8deg) scale(1.08); }
+      50% { transform: rotate(0deg) scale(1.15); }
+      75% { transform: rotate(8deg) scale(1.08); }
+    }
+    
+    @keyframes characterSit {
+      0% { transform: scale(1) translateY(0); }
+      100% { transform: scale(0.85) translateY(15px); }
+    }
+    
+    .moving-walk .character-leg {
+      animation-duration: 1.2s !important;
+    }
+    
+    .moving-walk .character-arm {
+      animation-duration: 1.2s !important;
+    }
+    
+    .moving-run .character-leg {
+      animation-duration: 0.6s !important;
+    }
+    
+    .moving-run .character-arm {
+      animation-duration: 0.6s !important;
+    }
+    
+    .virtual-world {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .world-header {
+      background: rgba(0, 0, 0, 0.5);
+      padding: 18px 25px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(15px);
+    }
+    
+    .btn-exit {
+      background: rgba(255, 255, 255, 0.2);
+      color: white;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+    
+    .btn-exit:hover {
+      background: rgba(255, 255, 255, 0.3);
+      transform: translateY(-1px);
+    }
+    
+    .world-info {
+      font-size: 18px;
+      font-weight: 600;
+      text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
+    }
+    
+    .world-controls {
+      display: flex;
+      gap: 12px;
+    }
+    
+    .btn-voice, .btn-chat {
+      background: rgba(255, 255, 255, 0.2);
+      color: white;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      padding: 10px 15px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.3s ease;
+    }
+    
+    .btn-voice:hover, .btn-chat:hover {
+      background: rgba(255, 255, 255, 0.3);
+      transform: translateY(-1px);
+    }
+    
+    .btn-voice.active {
+      background: #ef4444;
+      border-color: #dc2626;
+      animation: pulse 1.5s infinite;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.8; transform: scale(1.05); }
+    }
+    
+    .world-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .chat-panel {
+      position: absolute;
+      right: 25px;
+      top: 25px;
+      width: 320px;
+      height: 450px;
+      background: rgba(0, 0, 0, 0.95);
+      border-radius: 15px;
+      display: none;
+      flex-direction: column;
+      z-index: 100;
+      border: 2px solid rgba(0, 255, 255, 0.3);
+      backdrop-filter: blur(20px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+    
+    .chat-panel.active {
+      display: flex;
+      animation: chatSlideIn 0.4s ease-out;
+    }
+    
+    @keyframes chatSlideIn {
+      0% { transform: translateX(100%); opacity: 0; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
+    
+    .chat-header {
+      padding: 18px 20px;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: white;
+      font-weight: bold;
+      font-size: 16px;
+    }
+    
+    .btn-close {
+      background: none;
+      border: none;
+      color: white;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 0;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      transition: background 0.2s;
+    }
+    
+    .btn-close:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    
+    .chat-messages {
+      flex: 1;
+      padding: 18px;
+      overflow-y: auto;
+      color: white;
+      font-size: 14px;
+    }
+    
+    .chat-message {
+      margin-bottom: 12px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      word-wrap: break-word;
+      animation: messageSlide 0.3s ease-out;
+    }
+    
+    @keyframes messageSlide {
+      0% { transform: translateY(10px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    
+    .chat-message.own {
+      background: rgba(74, 222, 128, 0.25);
+      margin-left: 25px;
+      border-left: 3px solid #4ade80;
+    }
+    
+    .chat-message.system {
+      background: rgba(251, 191, 36, 0.25);
+      font-style: italic;
+      text-align: center;
+      border-left: 3px solid #fbbf24;
+    }
+    
+    .chat-sender {
+      font-weight: bold;
+      color: #4ade80;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    
+    .chat-input-container {
+      padding: 18px;
+      border-top: 2px solid rgba(255, 255, 255, 0.2);
+      display: flex;
+      gap: 12px;
+    }
+    
+    .chat-input-container input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      color: white;
+      font-size: 14px;
+      transition: border-color 0.2s;
+    }
+    
+    .chat-input-container input:focus {
+      outline: none;
+      border-color: #00FFFF;
+    }
+    
+    .chat-input-container input::placeholder {
+      color: rgba(255, 255, 255, 0.5);
+    }
+    
+    .btn-send {
+      background: #4ade80;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: bold;
+      transition: all 0.2s;
+    }
+    
+    .btn-send:hover {
+      background: #22c55e;
+      transform: translateY(-1px);
+    }
+    
+    .voice-indicator {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.9);
+      color: white;
+      padding: 12px 25px;
+      border-radius: 25px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 100;
+      border: 2px solid #ef4444;
+      backdrop-filter: blur(15px);
+    }
+    
+    .voice-animation {
+      width: 24px;
+      height: 24px;
+      background: #ef4444;
+      border-radius: 50%;
+      animation: voicePulse 1s infinite;
+    }
+    
+    @keyframes voicePulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.7; }
+    }
+    
+    /* Sidebar mejorado */
+    .character-card {
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 18px;
+      padding: 22px;
+      margin-bottom: 18px;
+      color: #333;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+      transition: all 0.3s ease;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+    
+    .character-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    
+    .character-header {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    
+    .avatar {
+      font-size: 52px;
+      width: 70px;
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 50%;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);
+    }
+    
+    .character-info {
+      flex: 1;
+    }
+    
+    .character-name {
+      font-size: 22px;
+      font-weight: bold;
+      margin: 0 0 8px 0;
+      color: #667eea;
+    }
+    
+    .character-status {
+      font-size: 13px;
+      color: #666;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .online-indicator {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #4ade80;
+      display: inline-block;
+      animation: onlinePulse 2s infinite;
+    }
+    
+    @keyframes onlinePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    
+    .stat {
+      background: #f3f4f6;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      transition: background 0.2s;
+    }
+    
+    .stat:hover {
+      background: #e5e7eb;
+    }
+    
+    .stat-label {
+      color: #666;
+      font-size: 12px;
+      margin-bottom: 4px;
+      font-weight: 500;
+    }
+    
+    .stat-value {
+      font-weight: bold;
+      color: #333;
+      font-size: 15px;
+    }
+    
+    .location-tag {
+      display: inline-block;
+      background: #667eea;
+      color: white;
+      padding: 6px 14px;
+      border-radius: 25px;
+      font-size: 13px;
+      margin-top: 8px;
+      font-weight: 500;
+    }
+    
+    .section-title {
+      font-size: 20px;
+      font-weight: bold;
+      margin: 0 0 18px 0;
+      padding-bottom: 12px;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.2);
+      text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.3);
+    }
+    
+    .create-form {
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 15px;
+      padding: 20px;
+      margin-bottom: 25px;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    
+    .form-group {
+      margin-bottom: 16px;
+    }
+    
+    .form-label {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+    
+    .form-input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.9);
+      color: #333;
+      font-size: 15px;
+      box-sizing: border-box;
+      transition: border-color 0.2s;
+    }
+    
+    .form-input:focus {
+      outline: none;
+      border-color: #4ade80;
+    }
+    
+    .avatar-selector {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 10px;
+    }
+    
+    .avatar-option {
+      font-size: 36px;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.2);
+      border: 3px solid transparent;
+      border-radius: 10px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.3s ease;
+      backdrop-filter: blur(5px);
+    }
+    
+    .avatar-option:hover {
+      background: rgba(255, 255, 255, 0.3);
+      transform: scale(1.1);
+    }
+    
+    .avatar-option.selected {
+      border-color: #4ade80;
+      background: rgba(74, 222, 128, 0.3);
+      box-shadow: 0 0 15px rgba(74, 222, 128, 0.5);
+    }
+    
+    .btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      margin-top: 12px;
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, #4ade80 0%, #22c55e 100%);
+      color: white;
+      box-shadow: 0 4px 15px rgba(74, 222, 128, 0.3);
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(74, 222, 128, 0.4);
+    }
+    
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+    
+    .players-list {
+      margin-top: 25px;
+    }
+    
+    .player-item {
+      background: rgba(255, 255, 255, 0.15);
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+      transition: background 0.2s;
+      backdrop-filter: blur(5px);
+    }
+    
+    .player-item:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    
+    .player-avatar {
+      font-size: 28px;
+    }
+    
+    .player-name {
+      flex: 1;
+      font-weight: 600;
+    }
+    
+    .empty-state {
+      text-align: center;
+      padding: 50px 25px;
+      opacity: 0.8;
+    }
+    
+    .empty-icon {
+      font-size: 72px;
+      margin-bottom: 20px;
+    }
+    
+    .loading-spinner {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* animaciones usadas en mensajes inline */
+    @keyframes slideIn {
+      0% { transform: translateY(-10px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes slideOut {
+      0% { transform: translateY(0); opacity: 1; }
+      100% { transform: translateY(-10px); opacity: 0; }
+    }
+    
+    /* Responsive Design */
+    @media (max-width: 768px) {
+      .game-container {
+        flex-direction: column;
+      }
+      
+      .sidebar {
+        width: 100%;
+        max-height: 45%;
+        border-right: none;
+        border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+      }
+      
+      .world-entry-card {
+        padding: 35px 25px;
+      }
+      
+      .chat-panel {
+        width: 300px;
+        height: 350px;
+        right: 15px;
+        top: 15px;
+      }
+      
+      .movement-controls {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      
+      .move-btn {
+        padding: 10px 14px;
+        font-size: 12px;
+      }
+      
+      .character-3d {
+        width: 40px;
+        height: 60px;
+      }
+      
+      .building {
+        transform: scale(0.8);
+      }
+    }
+    
+    @media (max-width: 480px) {
+      .sidebar {
+        padding: 20px;
+      }
+      
+      .header {
+        padding: 20px 25px;
+      }
+      
+      .game-title {
+        font-size: 24px;
+      }
+      
+      .welcome-text {
+        font-size: 14px;
+      }
+      
+      .world-entry-card {
+        padding: 30px 20px;
+      }
+      
+      .world-entry-card h2 {
+        font-size: 24px;
+      }
+      
+      .world-entry-card p {
+        font-size: 16px;
+      }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="https://cdn.tailwindcss.com" type="text/javascript"></script>
+ </head>
+ <body>
+  <div class="game-container">
+   <div class="sidebar">
+    <h2 class="section-title">🎮 Crear Personaje</h2>
+    <form id="createForm" class="create-form">
+     <div class="form-group"><label class="form-label" for="characterName">Nombre del Personaje</label> <input type="text" id="characterName" class="form-input" placeholder="Ingresa un nombre único" required maxlength="20">
+     </div>
+     <div class="form-group"><label class="form-label">Selecciona tu Avatar</label>
+      <div class="avatar-selector" id="avatarSelector">
+       <div class="avatar-option selected" data-avatar="👨">
+        👨
+       </div>
+       <div class="avatar-option" data-avatar="👩">
+        👩
+       </div>
+       <div class="avatar-option" data-avatar="🧑">
+        🧑
+       </div>
+       <div class="avatar-option" data-avatar="👴">
+        👴
+       </div>
+       <div class="avatar-option" data-avatar="👵">
+        👵
+       </div>
+       <div class="avatar-option" data-avatar="🧔">
+        🧔
+       </div>
+       <div class="avatar-option" data-avatar="👨‍🦰">
+        👨‍🦰
+       </div>
+       <div class="avatar-option" data-avatar="👩‍🦰">
+        👩‍🦰
+       </div>
+       <div class="avatar-option" data-avatar="👨‍🦱">
+        👨‍🦱
+       </div>
+       <div class="avatar-option" data-avatar="👩‍🦱">
+        👩‍🦱
+       </div>
+       <div class="avatar-option" data-avatar="👨‍🦲">
+        👨‍🦲
+       </div>
+       <div class="avatar-option" data-avatar="👩‍🦲">
+        👩‍🦲
+       </div>
+      </div>
+     </div><button type="submit" class="btn btn-primary" id="createBtn"> ✨ Crear Personaje </button>
+    </form>
+    <div class="players-list">
+     <h2 class="section-title">👥 Jugadores Online</h2>
+     <div id="playersList"></div>
+    </div>
+   </div>
+   <div class="main-content">
+    <div class="header">
+     <h1 class="game-title" id="gameTitle">Future Life Simulator</h1>
+     <p class="welcome-text" id="welcomeMessage">Bienvenido a tu nueva vida virtual en el año 2150</p>
+    </div>
+    <div class="world-view">
+     <div id="worldSelection" class="world-selection">
+      <div class="world-entry-card">
+       <div class="world-icon">
+        🌍
+       </div>
+       <h2 id="worldName">Entrar al Mundo Virtual</h2>
+       <p>Selecciona tu personaje y sumérgete en la ciudad futurista más avanzada del universo</p>
+       <div id="characterSelector" class="character-selector"></div><button id="enterWorldBtn" class="btn btn-primary" disabled> <span id="enterButtonText">🚀 Entrar al Mundo</span> </button>
+      </div>
+     </div>
+     <div id="virtualWorld" class="virtual-world" style="display: none;">
+      <div class="world-header"><button id="exitWorldBtn" class="btn-exit">← Salir del Mundo</button>
+       <div class="world-info"><span id="currentPlayerName">Jugador</span> en <span id="currentLocation">Ciudad Futurista</span>
+       </div>
+       <div class="world-controls"><button id="voiceChatBtn" class="btn-voice">🎤 Voz OFF</button> <button id="chatToggleBtn" class="btn-chat">💬 Chat</button>
+       </div>
+      </div>
+      <div class="world-container">
+       <div class="virtual-city" id="virtualCity">
+        <div class="city-atmosphere"></div>
+        <div class="city-ground"></div>
+        <div class="city-grid"></div>
+        <div class="buildings-layer" id="buildingsLayer"></div>
+        <div class="characters-layer" id="charactersLayer"></div>
+        <div class="floating-particles" id="particles"></div>
+        <div class="movement-controls" id="movementControls"><button class="move-btn" data-action="walk">🚶 Caminar</button> <button class="move-btn" data-action="run">🏃 Correr</button> <button class="move-btn" data-action="jump">🦘 Saltar</button> <button class="move-btn" data-action="dance">💃 Bailar</button> <button class="move-btn" data-action="sit">🪑 Sentarse</button>
+        </div>
+       </div>
+       <div id="chatPanel" class="chat-panel">
+        <div class="chat-header"><span>💬 Chat Global</span> <button id="closeChatBtn" class="btn-close">×</button>
+        </div>
+        <div id="chatMessages" class="chat-messages"></div>
+        <div class="chat-input-container"><input type="text" id="chatInput" placeholder="Escribe tu mensaje..." maxlength="200"> <button id="sendChatBtn" class="btn-send">Enviar</button>
+        </div>
+       </div>
+      </div>
+      <div id="voiceIndicator" class="voice-indicator" style="display: none;">
+       <div class="voice-animation"></div><span>Hablando...</span>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    const defaultConfig = {
+      game_title: "Future Life Simulator",
+      welcome_message: "Bienvenido a tu nueva vida virtual en el año 2150",
+      world_name: "Entrar al Mundo Virtual",
+      enter_button_text: "🚀 Entrar al Mundo",
+      primary_color: "#667eea",
+      secondary_color: "#764ba2",
+      surface_color: "#ffffff",
+      text_color: "#333333",
+      accent_color: "#4ade80",
+      font_family: "Segoe UI",
+      font_size: 16
+    };
+
+    let selectedAvatar = "👨";
+    let characters = [];
+    let isLoading = false;
+    let selectedCharacter = null;
+    let isInWorld = false;
+    let voiceChatActive = false;
+    let chatMessages = [];
+    let speechSynthesis = window.speechSynthesis;
+    let speechRecognition = null;
+    let selectedCharacterInWorld = null;
+    let characterPositions = new Map();
+    let characterAnimations = new Map();
+    let animationTimeouts = new Map();
+
+    // detección segura del SDK de datos
+    const hasDataSdk = !!(window.dataSdk && typeof window.dataSdk.init === 'function');
+
+    const locations = [
+      "🏙️ Centro Cyber",
+      "🚀 Estación Espacial",
+      "🏠 Distrito Residencial",
+      "🏢 Torre Corporativa",
+      "🌳 Parque Holográfico",
+      "🎮 Arena Virtual",
+      "🍜 Mercado Neo-Tokyo",
+      "🔬 Laboratorio Quantum",
+      "🌊 Puerto Acuático",
+      "⚡ Central Energética"
+    ];
+
+    const responses = [
+      "¡Hola! ¿Cómo estás en este mundo futurista?",
+      "Interesante punto de vista sobre la tecnología",
+      "¿Quieres explorar juntos las torres corporativas?",
+      "He visto cosas increíbles en la zona holográfica",
+      "Cuidado con los drones de seguridad en esa área",
+      "¿Has probado las nuevas tecnologías cuánticas?",
+      "El sistema de transporte está muy avanzado hoy",
+      "¿Vienes del distrito residencial?",
+      "La IA está muy activa en el centro cyber",
+      "¿Quieres formar un equipo para una misión?",
+      "Los créditos están subiendo en el mercado",
+      "¿Has visitado el laboratorio quantum?",
+      "La energía está al máximo en la central",
+      "El puerto acuático tiene nuevas naves",
+      "¿Participas en la arena virtual hoy?"
+    ];
+
+    const activities = [
+      "está explorando el centro cyber",
+      "encontró una tecnología extraña",
+      "descubrió un nuevo distrito",
+      "está comerciando en el mercado",
+      "se unió a una misión grupal",
+      "está construyendo algo en su base",
+      "encontró un artefacto cuántico",
+      "está entrenando en la arena virtual",
+      "visitó el laboratorio de investigación",
+      "exploró el puerto acuático",
+      "investigó la central energética",
+      "participó en una competencia",
+      "completó una misión especial",
+      "ayudó a otro jugador",
+      "descubrió un secreto oculto"
+    ];
+
+    const dataHandler = {
+      onDataChanged(data) {
+        characters = data;
+        renderPlayersList();
+        renderCharacterSelector();
+        if (isInWorld) {
+          render3DCharacters();
+        }
+      }
+    };
+
+    async function initializeApp() {
+      if (!hasDataSdk) {
+        console.warn("dataSdk no disponible, usando modo local (sin servidor).");
+        dataHandler.onDataChanged(characters);
+        return;
+      }
+
+      const initResult = await window.dataSdk.init(dataHandler);
+      if (!initResult.isOk) {
+        console.error("Error al inicializar el SDK de datos");
+        showInlineMessage("Error al conectar con el servidor. Algunas funciones pueden no estar disponibles.", "error");
+      }
+    }
+
+    function initializeSpeechRecognition() {
+      if ('webkitSpeechRecognition' in window) {
+        speechRecognition = new webkitSpeechRecognition();
+        speechRecognition.continuous = true;
+        speechRecognition.interimResults = false;
+        speechRecognition.lang = 'es-ES';
+        
+        speechRecognition.onresult = function(event) {
+          const transcript = event.results[event.results.length - 1][0].transcript;
+          sendChatMessage(transcript, true);
+        };
+        
+        speechRecognition.onerror = function(event) {
+          console.log('Error de reconocimiento de voz:', event.error);
+          if (voiceChatActive) {
+            addSystemMessage('Error en el reconocimiento de voz. Intenta de nuevo.');
+          }
+        };
+      }
+    }
+
+    function showInlineMessage(message, type = 'info') {
+      const messageDiv = document.createElement('div');
+      messageDiv.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        padding: 12px 20px;
+        border-radius: 8px;
+        color: white;
+        font-weight: 500;
+        z-index: 1000;
+        max-width: 300px;
+        word-wrap: break-word;
+        animation: slideIn 0.3s ease-out;
+      `;
+      
+      if (type === 'error') {
+        messageDiv.style.background = 'rgba(239, 68, 68, 0.9)';
+        messageDiv.style.border = '2px solid #dc2626';
+      } else if (type === 'success') {
+        messageDiv.style.background = 'rgba(34, 197, 94, 0.9)';
+        messageDiv.style.border = '2px solid #16a34a';
+      } else {
+        messageDiv.style.background = 'rgba(59, 130, 246, 0.9)';
+        messageDiv.style.border = '2px solid #2563eb';
+      }
+      
+      messageDiv.textContent = message;
+      document.body.appendChild(messageDiv);
+      
+      setTimeout(() => {
+        messageDiv.style.animation = 'slideOut 0.3s ease-in forwards';
+        setTimeout(() => {
+          if (messageDiv.parentNode) {
+            messageDiv.parentNode.removeChild(messageDiv);
+          }
+        }, 300);
+      }, 4000);
+    }
+
+    function setupWorldEntry() {
+      const enterWorldBtn = document.getElementById('enterWorldBtn');
+      const exitWorldBtn = document.getElementById('exitWorldBtn');
+      const voiceChatBtn = document.getElementById('voiceChatBtn');
+      const chatToggleBtn = document.getElementById('chatToggleBtn');
+      const closeChatBtn = document.getElementById('closeChatBtn');
+      const sendChatBtn = document.getElementById('sendChatBtn');
+      const chatInput = document.getElementById('chatInput');
+      
+      enterWorldBtn.addEventListener('click', enterVirtualWorld);
+      exitWorldBtn.addEventListener('click', exitVirtualWorld);
+      voiceChatBtn.addEventListener('click', toggleVoiceChat);
+      chatToggleBtn.addEventListener('click', toggleChat);
+      closeChatBtn.addEventListener('click', () => {
+        document.getElementById('chatPanel').classList.remove('active');
+      });
+      
+      sendChatBtn.addEventListener('click', () => {
+        const message = chatInput.value.trim();
+        if (message) {
+          sendChatMessage(message, false);
+          chatInput.value = '';
+        }
+      });
+      
+      chatInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          const message = chatInput.value.trim();
+          if (message) {
+            sendChatMessage(message, false);
+            chatInput.value = '';
+          }
+        }
+      });
+    }
+
+    function renderCharacterSelector() {
+      const selector = document.getElementById('characterSelector');
+      const enterBtn = document.getElementById('enterWorldBtn');
+      
+      if (characters.length === 0) {
+        selector.innerHTML = '<p style="color: #666; text-align: center; padding: 25px; font-size: 16px;">Crea un personaje primero para entrar al mundo virtual</p>';
+        enterBtn.disabled = true;
+        return;
+      }
+      
+      selector.innerHTML = characters.map(char => `
+        <div class="character-option" data-character-id="${char.id}">
+          <div class="character-option-avatar">${char.avatar}</div>
+          <div class="character-option-info">
+            <div class="character-option-name">${char.name}</div>
+            <div class="character-option-stats">
+              <span class="stat-item">⭐ Nivel ${char.level}</span>
+              <span class="stat-item">💰 ${char.credits}</span>
+              <span class="stat-item">📍 ${char.location}</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+      
+      document.querySelectorAll('.character-option').forEach(option => {
+        option.addEventListener('click', () => {
+          document.querySelectorAll('.character-option').forEach(opt => opt.classList.remove('selected'));
+          option.classList.add('selected');
+          selectedCharacter = characters.find(char => char.id === option.dataset.characterId);
+          enterBtn.disabled = false;
+        });
+      });
+    }
+
+    function enterVirtualWorld() {
+      if (!selectedCharacter) return;
+      
+      isInWorld = true;
+      document.getElementById('worldSelection').style.display = 'none';
+      document.getElementById('virtualWorld').style.display = 'block';
+      document.getElementById('currentPlayerName').textContent = selectedCharacter.name;
+      document.getElementById('currentLocation').textContent = 'Ciudad Futurista';
+      
+      initializeVirtualCity();
+      addSystemMessage(`${selectedCharacter.name} se ha conectado al mundo virtual`);
+      
+      setTimeout(() => {
+        simulatePlayerInteractions();
+      }, 3000);
+    }
+
+    function initializeVirtualCity() {
+      generateBuildings();
+      generateParticles();
+      render3DCharacters();
+      setupMovementControls();
+    }
+
+    function generateBuildings() {
+      const buildingsLayer = document.getElementById('buildingsLayer');
+      buildingsLayer.innerHTML = '';
+      
+      const buildingTypes = ['', 'tower', 'corporate', 'residential'];
+      
+      for (let i = 0; i < 20; i++) {
+        const building = document.createElement('div');
+        building.className = `building ${buildingTypes[Math.floor(Math.random() * buildingTypes.length)]}`;
+        
+        const width = 50 + Math.random() * 80;
+        const height = 120 + Math.random() * 250;
+        const left = Math.random() * 85;
+        const bottom = Math.random() * 45;
+        
+        building.style.width = `${width}px`;
+        building.style.height = `${height}px`;
+        building.style.left = `${left}%`;
+        building.style.bottom = `${bottom}%`;
+        building.style.animationDelay = `${Math.random() * 4}s`;
+        
+        buildingsLayer.appendChild(building);
+      }
+    }
+
+    function generateParticles() {
+      const particlesContainer = document.getElementById('particles');
+      particlesContainer.innerHTML = '';
+      
+      for (let i = 0; i < 30; i++) {
+        const particle = document.createElement('div');
+        particle.className = 'particle';
+        particle.style.left = `${Math.random() * 100}%`;
+        particle.style.animationDelay = `${Math.random() * 12}s`;
+        particle.style.animationDuration = `${10 + Math.random() * 6}s`;
+        
+        particlesContainer.appendChild(particle);
+      }
+    }
+
+    function render3DCharacters() {
+      const charactersLayer = document.getElementById('charactersLayer');
+      charactersLayer.innerHTML = '';
+      
+      characters.forEach((char) => {
+        if (!characterPositions.has(char.id)) {
+          characterPositions.set(char.id, {
+            x: 15 + Math.random() * 70,
+            y: 15 + Math.random() * 50,
+            action: 'idle'
+          });
+        }
+        
+        const position = characterPositions.get(char.id);
+        const character3D = create3DCharacter(char, position);
+        charactersLayer.appendChild(character3D);
+      });
+    }
+
+    function create3DCharacter(char, position) {
+      const character3D = document.createElement('div');
+      character3D.className = 'character-3d';
+      character3D.dataset.characterId = char.id;
+      character3D.style.left = `${position.x}%`;
+      character3D.style.bottom = `${position.y}%`;
+      
+      character3D.innerHTML = `
+        <div class="character-body">
+          <div class="character-head">${char.avatar}</div>
+          <div class="character-torso"></div>
+          <div class="character-arm left"></div>
+          <div class="character-arm right"></div>
+          <div class="character-leg left"></div>
+          <div class="character-leg right"></div>
+          <div class="character-shadow"></div>
+        </div>
+        <div class="character-name-tag">${char.name}</div>
+        <div class="character-stats-popup">
+          <div><strong>${char.name}</strong></div>
+          <div>⭐ Nivel: ${char.level}</div>
+          <div>⚡ Energía: ${char.energy}%</div>
+          <div>😊 Felicidad: ${char.happiness}%</div>
+          <div>💰 ${char.credits.toLocaleString()}</div>
+          <div>📍 ${char.location}</div>
+        </div>
+      `;
+      
+      character3D.addEventListener('click', () => {
+        selectCharacterInWorld(char.id);
+      });
+      
+      return character3D;
+    }
+
+    function selectCharacterInWorld(characterId) {
+      document.querySelectorAll('.character-3d').forEach(char => {
+        char.classList.remove('selected');
+      });
+      
+      const characterElement = document.querySelector(`[data-character-id="${characterId}"]`);
+      if (characterElement) {
+        characterElement.classList.add('selected');
+        selectedCharacterInWorld = characters.find(char => char.id === characterId);
+        
+        document.getElementById('movementControls').classList.add('active');
+        addSystemMessage(`Has seleccionado a ${selectedCharacterInWorld.name}`);
+      }
+    }
+
+    function setupMovementControls() {
+      const movementControls = document.getElementById('movementControls');
+      const moveButtons = movementControls.querySelectorAll('.move-btn');
+      
+      moveButtons.forEach(button => {
+        button.addEventListener('click', () => {
+          if (!selectedCharacterInWorld) return;
+          
+          const action = button.dataset.action;
+          performCharacterAction(selectedCharacterInWorld.id, action);
+        });
+      });
+    }
+
+    function performCharacterAction(characterId, action) {
+      const characterElement = document.querySelector(`[data-character-id="${characterId}"]`);
+      if (!characterElement) return;
+      
+      const character = characters.find(char => char.id === characterId);
+      
+      clearCharacterAnimations(characterElement);
+      
+      switch (action) {
+        case 'walk':
+          moveCharacter(characterId, 'walk');
+          addSystemMessage(`${character.name} está caminando por la ciudad`);
+          break;
+          
+        case 'run':
+          moveCharacter(characterId, 'run');
+          addSystemMessage(`${character.name} está corriendo rápidamente`);
+          break;
+          
+        case 'jump':
+          jumpCharacter(characterElement);
+          addSystemMessage(`${character.name} saltó con energía`);
+          break;
+          
+        case 'dance':
+          danceCharacter(characterElement);
+          addSystemMessage(`${character.name} está bailando alegremente`);
+          break;
+          
+        case 'sit':
+          sitCharacter(characterElement);
+          addSystemMessage(`${character.name} se sentó a descansar`);
+          break;
+      }
+    }
+
+    function moveCharacter(characterId, speed) {
+      const characterElement = document.querySelector(`[data-character-id="${characterId}"]`);
+      const position = characterPositions.get(characterId);
+      
+      const newX = Math.max(10, Math.min(85, position.x + (Math.random() - 0.5) * 40));
+      const newY = Math.max(10, Math.min(75, position.y + (Math.random() - 0.5) * 30));
+      
+      position.x = newX;
+      position.y = newY;
+      position.action = speed;
+      
+      const duration = speed === 'run' ? 1200 : 2500;
+      characterElement.style.transition = `all ${duration}ms ease-in-out`;
+      characterElement.style.left = `${newX}%`;
+      characterElement.style.bottom = `${newY}%`;
+      
+      characterElement.classList.add(`moving-${speed}`);
+      
+      const timeoutId = setTimeout(() => {
+        characterElement.classList.remove(`moving-${speed}`);
+        characterElement.style.transition = 'all 0.4s ease';
+      }, duration);
+      
+      animationTimeouts.set(characterId, timeoutId);
+    }
+
+    function jumpCharacter(characterElement) {
+      characterElement.style.animation = 'characterJump 0.8s ease-in-out';
+      
+      const timeoutId = setTimeout(() => {
+        characterElement.style.animation = '';
+      }, 800);
+      
+      const characterId = characterElement.dataset.characterId;
+      animationTimeouts.set(characterId, timeoutId);
+    }
+
+    function danceCharacter(characterElement) {
+      characterElement.style.animation = 'characterDance 2.5s ease-in-out infinite';
+      
+      const timeoutId = setTimeout(() => {
+        characterElement.style.animation = '';
+      }, 5000);
+      
+      const characterId = characterElement.dataset.characterId;
+      animationTimeouts.set(characterId, timeoutId);
+    }
+
+    function sitCharacter(characterElement) {
+      characterElement.style.animation = 'characterSit 0.5s ease-in-out forwards';
+      
+      const timeoutId = setTimeout(() => {
+        characterElement.style.animation = '';
+      }, 4000);
+      
+      const characterId = characterElement.dataset.characterId;
+      animationTimeouts.set(characterId, timeoutId);
+    }
+
+    function clearCharacterAnimations(characterElement) {
+      const characterId = characterElement.dataset.characterId;
+      
+      if (animationTimeouts.has(characterId)) {
+        clearTimeout(animationTimeouts.get(characterId));
+        animationTimeouts.delete(characterId);
+      }
+      
+      characterElement.style.animation = '';
+      characterElement.style.transform = '';
+      characterElement.classList.remove('moving-walk', 'moving-run');
+    }
+
+    function exitVirtualWorld() {
+      isInWorld = false;
+      selectedCharacterInWorld = null;
+      document.getElementById('worldSelection').style.display = 'block';
+      document.getElementById('virtualWorld').style.display = 'none';
+      document.getElementById('chatPanel').classList.remove('active');
+      document.getElementById('movementControls').classList.remove('active');
+      
+      if (voiceChatActive) {
+        toggleVoiceChat();
+      }
+      
+      animationTimeouts.clear();
+    }
+
+    function toggleVoiceChat() {
+      const voiceBtn = document.getElementById('voiceChatBtn');
+      const voiceIndicator = document.getElementById('voiceIndicator');
+      
+      voiceChatActive = !voiceChatActive;
+      
+      if (voiceChatActive) {
+        voiceBtn.textContent = '🎤 Voz ON';
+        voiceBtn.classList.add('active');
+        voiceIndicator.style.display = 'flex';
+        
+        if (speechRecognition) {
+          speechRecognition.start();
+        }
+        
+        addSystemMessage('Chat de voz activado. Habla para enviar mensajes');
+      } else {
+        voiceBtn.textContent = '🎤 Voz OFF';
+        voiceBtn.classList.remove('active');
+        voiceIndicator.style.display = 'none';
+        
+        if (speechRecognition) {
+          speechRecognition.stop();
+        }
+        
+        addSystemMessage('Chat de voz desactivado');
+      }
+    }
+
+    function toggleChat() {
+      const chatPanel = document.getElementById('chatPanel');
+      chatPanel.classList.toggle('active');
+    }
+
+    function sendChatMessage(message, isVoice) {
+      if (!selectedCharacter || !message.trim()) return;
+      
+      const chatMessage = {
+        id: Date.now(),
+        sender: selectedCharacter.name,
+        avatar: selectedCharacter.avatar,
+        message: message.trim(),
+        timestamp: new Date(),
+        isVoice: isVoice,
+        isOwn: true
+      };
+      
+      chatMessages.push(chatMessage);
+      renderChatMessages();
+      
+      setTimeout(() => {
+        simulatePlayerResponse(message);
+      }, 1500 + Math.random() * 4000);
+      
+      if (isVoice && speechSynthesis) {
+        const utterance = new SpeechSynthesisUtterance(`${selectedCharacter.name} dice: ${message}`);
+        utterance.lang = 'es-ES';
+        utterance.rate = 0.9;
+        speechSynthesis.speak(utterance);
+      }
+    }
+
+    function simulatePlayerResponse(originalMessage) {
+      const otherPlayers = characters.filter(char => char.id !== selectedCharacter.id);
+      if (otherPlayers.length === 0) return;
+      
+      const responder = otherPlayers[Math.floor(Math.random() * otherPlayers.length)];
+      const response = responses[Math.floor(Math.random() * responses.length)];
+      
+      const chatMessage = {
+        id: Date.now(),
+        sender: responder.name,
+        avatar: responder.avatar,
+        message: response,
+        timestamp: new Date(),
+        isVoice: Math.random() > 0.6,
+        isOwn: false
+      };
+      
+      chatMessages.push(chatMessage);
+      renderChatMessages();
+      
+      if (chatMessage.isVoice && speechSynthesis) {
+        const utterance = new SpeechSynthesisUtterance(`${responder.name} dice: ${response}`);
+        utterance.lang = 'es-ES';
+        utterance.rate = 0.9;
+        utterance.pitch = Math.random() * 0.4 + 0.8;
+        speechSynthesis.speak(utterance);
+      }
+    }
+
+    function simulatePlayerInteractions() {
+      if (!isInWorld) return;
+      
+      const otherPlayers = characters.filter(char => char.id !== selectedCharacter.id);
+      if (otherPlayers.length > 0) {
+        const player = otherPlayers[Math.floor(Math.random() * otherPlayers.length)];
+        const activity = activities[Math.floor(Math.random() * activities.length)];
+        
+        addSystemMessage(`${player.name} ${activity}`);
+      }
+      
+      setTimeout(() => {
+        simulatePlayerInteractions();
+      }, 12000 + Math.random() * 25000);
+    }
+
+    function addSystemMessage(message) {
+      const chatMessage = {
+        id: Date.now(),
+        sender: 'Sistema',
+        message: message,
+        timestamp: new Date(),
+        isSystem: true
+      };
+      
+      chatMessages.push(chatMessage);
+      renderChatMessages();
+    }
+
+    function renderChatMessages() {
+      const chatMessagesContainer = document.getElementById('chatMessages');
+      
+      chatMessagesContainer.innerHTML = chatMessages.slice(-50).map(msg => {
+        const timeStr = msg.timestamp.toLocaleTimeString('es-ES', { 
+          hour: '2-digit', 
+          minute: '2-digit' 
+        });
+        
+        if (msg.isSystem) {
+          return `
+            <div class="chat-message system">
+              <div>🤖 ${msg.message}</div>
+              <div style="font-size: 11px; opacity: 0.7; margin-top: 4px;">${timeStr}</div>
+            </div>
+          `;
+        }
+        
+        const voiceIcon = msg.isVoice ? '🎤' : '';
+        const messageClass = msg.isOwn ? 'chat-message own' : 'chat-message';
+        
+        return `
+          <div class="${messageClass}">
+            <div class="chat-sender">${msg.avatar} ${msg.sender} ${voiceIcon}</div>
+            <div>${msg.message}</div>
+            <div style="font-size: 11px; opacity: 0.7; margin-top: 4px;">${timeStr}</div>
+          </div>
+        `;
+      }).join('');
+      
+      chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight;
+    }
+
+    function setupAvatarSelector() {
+      const avatarOptions = document.querySelectorAll('.avatar-option');
+      avatarOptions.forEach(option => {
+        option.addEventListener('click', () => {
+          avatarOptions.forEach(opt => opt.classList.remove('selected'));
+          option.classList.add('selected');
+          selectedAvatar = option.dataset.avatar;
+        });
+      });
+    }
+
+    function setupCreateForm() {
+      const form = document.getElementById('createForm');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        if (isLoading) return;
+        
+        if (characters.length >= 999) {
+          showInlineMessage("Se ha alcanzado el límite máximo de 999 personajes. Por favor, elimina algunos personajes primero.", "error");
+          return;
+        }
+        
+        const nameInput = document.getElementById('characterName');
+        const name = nameInput.value.trim();
+        
+        if (!name) return;
+        
+        if (characters.some(char => char.name.toLowerCase() === name.toLowerCase())) {
+          showInlineMessage("Ya existe un personaje con ese nombre. Elige otro nombre.", "error");
+          return;
+        }
+        
+        const createBtn = document.getElementById('createBtn');
+        isLoading = true;
+        createBtn.disabled = true;
+        createBtn.innerHTML = '<span class="loading-spinner"></span> Creando...';
+        
+        const newCharacter = {
+          id: Date.now().toString(),
+          name: name,
+          avatar: selectedAvatar,
+          level: 1,
+          credits: 1000,
+          energy: 100,
+          happiness: 80,
+          location: locations[Math.floor(Math.random() * locations.length)],
+          online: true,
+          lastActive: new Date().toISOString(),
+          x: 20 + Math.random() * 60,
+          y: 20 + Math.random() * 40,
+          action: 'idle'
+        };
+        
+        let result = { isOk: true };
+
+        if (hasDataSdk) {
+          result = await window.dataSdk.create(newCharacter);
+        } else {
+          characters.push(newCharacter);
+          dataHandler.onDataChanged(characters);
+        }
+        
+        isLoading = false;
+        createBtn.disabled = false;
+        createBtn.innerHTML = '✨ Crear Personaje';
+        
+        if (result.isOk) {
+          nameInput.value = '';
+          showInlineMessage(`¡Personaje ${name} creado exitosamente!`, "success");
+        } else {
+          showInlineMessage("Error al crear el personaje. Intenta de nuevo.", "error");
+        }
+      });
+    }
+
+    function renderPlayersList() {
+      const playersList = document.getElementById('playersList');
+      
+      if (characters.length === 0) {
+        playersList.innerHTML = '<div class="empty-state"><div class="empty-icon">👥</div><p>No hay jugadores conectados</p></div>';
+        return;
+      }
+      
+      playersList.innerHTML = characters.slice(0, 12).map(char => `
+        <div class="player-item">
+          <span class="player-avatar">${char.avatar}</span>
+          <span class="player-name">${char.name}</span>
+          <span class="online-indicator"></span>
+        </div>
+      `).join('');
+    }
+
+    async function onConfigChange(config) {
+      const gameTitle = document.getElementById('gameTitle');
+      const welcomeMessage = document.getElementById('welcomeMessage');
+      const worldName = document.getElementById('worldName');
+      const enterButtonText = document.getElementById('enterButtonText');
+      
+      gameTitle.textContent = config.game_title || defaultConfig.game_title;
+      welcomeMessage.textContent = config.welcome_message || defaultConfig.welcome_message;
+      worldName.textContent = config.world_name || defaultConfig.world_name;
+      enterButtonText.textContent = config.enter_button_text || defaultConfig.enter_button_text;
+      
+      const customFont = config.font_family || defaultConfig.font_family;
+      const baseFontStack = 'Tahoma, Geneva, Verdana, sans-serif';
+      document.body.style.fontFamily = `${customFont}, ${baseFontStack}`;
+      
+      const baseSize = config.font_size || defaultConfig.font_size;
+      gameTitle.style.fontSize = `${baseSize * 2}px`;
+      welcomeMessage.style.fontSize = `${baseSize}px`;
+      worldName.style.fontSize = `${baseSize * 2}px`;
+      document.querySelectorAll('.section-title').forEach(el => {
+        el.style.fontSize = `${baseSize * 1.25}px`;
+      });
+      document.querySelectorAll('.character-name').forEach(el => {
+        el.style.fontSize = `${baseSize * 1.375}px`;
+      });
+      
+      const primaryColor = config.primary_color || defaultConfig.primary_color;
+      const secondaryColor = config.secondary_color || defaultConfig.secondary_color;
+      const accentColor = config.accent_color || defaultConfig.accent_color;
+      
+      document.body.style.background = `linear-gradient(135deg, ${primaryColor} 0%, ${secondaryColor} 100%)`;
+      
+      document.querySelectorAll('.character-name').forEach(el => {
+        el.style.color = primaryColor;
+      });
+      
+      document.querySelectorAll('.avatar').forEach(el => {
+        el.style.background = `linear-gradient(135deg, ${primaryColor} 0%, ${secondaryColor} 100%)`;
+      });
+      
+      document.querySelectorAll('.location-tag').forEach(el => {
+        el.style.background = primaryColor;
+      });
+      
+      document.querySelectorAll('.btn-primary').forEach(el => {
+        el.style.background = `linear-gradient(135deg, ${accentColor} 0%, #22c55e 100%)`;
+      });
+      
+      document.querySelectorAll('.online-indicator').forEach(el => {
+        el.style.background = accentColor;
+      });
+      
+      document.querySelectorAll('.character-option-avatar').forEach(el => {
+        el.style.background = `linear-gradient(135deg, ${primaryColor} 0%, ${secondaryColor} 100%)`;
+      });
+    }
+
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.primary_color || defaultConfig.primary_color,
+              set: (value) => {
+                config.primary_color = value;
+                window.elementSdk.setConfig({ primary_color: value });
+              }
+            },
+            {
+              get: () => config.secondary_color || defaultConfig.secondary_color,
+              set: (value) => {
+                config.secondary_color = value;
+                window.elementSdk.setConfig({ secondary_color: value });
+              }
+            },
+            {
+              get: () => config.surface_color || defaultConfig.surface_color,
+              set: (value) => {
+                config.surface_color = value;
+                window.elementSdk.setConfig({ surface_color: value });
+              }
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (value) => {
+                config.text_color = value;
+                window.elementSdk.setConfig({ text_color: value });
+              }
+            },
+            {
+              get: () => config.accent_color || defaultConfig.accent_color,
+              set: (value) => {
+                config.accent_color = value;
+                window.elementSdk.setConfig({ accent_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (value) => {
+              config.font_family = value;
+              window.elementSdk.setConfig({ font_family: value });
+            }
+          },
+          fontSizeable: {
+            get: () => config.font_size || defaultConfig.font_size,
+            set: (value) => {
+              config.font_size = value;
+              window.elementSdk.setConfig({ font_size: value });
+            }
+          }
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["game_title", config.game_title || defaultConfig.game_title],
+          ["welcome_message", config.welcome_message || defaultConfig.welcome_message],
+          ["world_name", config.world_name || defaultConfig.world_name],
+          ["enter_button_text", config.enter_button_text || defaultConfig.enter_button_text]
+        ])
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      setupAvatarSelector();
+      setupCreateForm();
+      setupWorldEntry();
+      initializeSpeechRecognition();
+      initializeApp();
+    });
+  </script>
+  <!-- Script de Cloudflare original (comentado porque no existe en local)
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9994e03bc6f3b4df',t:'MTc2MjI2NzMyNS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script>
+ -->
+</body>
+</html>
